@@ -53,20 +53,33 @@ import Layout from '../layouts/Project.astro';
             <span class="need-arrow">→</span>
           </button>
 
-          <button type="button" class="need-card" data-need="water_fountain">
-            <span class="need-icon" aria-hidden="true">🚰</span>
+          <div class="need-card hydrate-card" data-need="water_fountain" role="button" tabindex="0">
+            <span class="need-icon" aria-hidden="true">💧</span>
             <span class="need-text">
               <span class="need-main">Hydrate</span>
               <span class="need-sub">Nearest water fountain</span>
             </span>
-            <span class="need-arrow">→</span>
-          </button>
+            <div class="hydrate-subcards" aria-label="Water fountain options">
+              <button type="button" class="hydrate-subcard" data-need="water_fountain" data-water-filter="all">
+                <span>Any fountain</span>
+                <span class="need-arrow">→</span>
+              </button>
+              <button type="button" class="hydrate-subcard" data-need="water_fountain" data-water-filter="dog">
+                <span>🐕 Dog bowl</span>
+                <span class="need-arrow">→</span>
+              </button>
+              <button type="button" class="hydrate-subcard" data-need="water_fountain" data-water-filter="bottle">
+                <span>🚰 Bottle filler</span>
+                <span class="need-arrow">→</span>
+              </button>
+            </div>
+          </div>
 
           <button type="button" class="need-card" data-need="bathroom">
             <span class="need-icon" aria-hidden="true">🚻</span>
             <span class="need-text">
-              <span class="need-main">Go potty</span>
-              <span class="need-sub">Nearest open bathroom</span>
+              <span class="need-main">Use the facilities</span>
+              <span class="need-sub">Nearest open restroom</span>
             </span>
             <span class="need-arrow">→</span>
           </button>
@@ -331,6 +344,7 @@ import Layout from '../layouts/Project.astro';
     }
 
     .wizard-shell {
+      width: 100%;
       max-width: 480px;
       margin: 0 auto;
       display: flex;
@@ -406,17 +420,21 @@ import Layout from '../layouts/Project.astro';
     }
 
     .need-grid {
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 12px;
       margin-top: 4px;
+      width: 100%;
     }
 
     .need-card {
+      box-sizing: border-box;
       display: flex;
       align-items: center;
       gap: 16px;
       width: 100%;
+      min-width: 0;
+      max-width: 100%;
       padding: 18px 20px;
       background: var(--bg-card);
       border: 2px solid var(--border);
@@ -457,6 +475,7 @@ import Layout from '../layouts/Project.astro';
 
     .need-text {
       flex: 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 2px;
@@ -478,6 +497,47 @@ import Layout from '../layouts/Project.astro';
       font-size: 1.25rem;
       font-weight: 800;
       color: var(--primary);
+    }
+
+    .need-card.hydrate-card {
+      padding: 16px 20px;
+      gap: 14px;
+    }
+
+    .hydrate-subcards {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+      margin-left: auto;
+    }
+
+    .hydrate-subcard {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #f1f5f9;
+      border: 1.5px solid var(--border);
+      color: var(--text-main);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.12s ease;
+    }
+
+    .hydrate-subcard .need-arrow {
+      font-size: 0.9rem;
+    }
+
+    .hydrate-subcard:hover,
+    .hydrate-subcard:focus-visible {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary-hover);
     }
 
     .primary-cta-btn {
@@ -1169,17 +1229,23 @@ import Layout from '../layouts/Project.astro';
           subText: "Nearest water fountain",
           genericName: "Drinking Water Fountain",
           libraryResourceName: "Indoor Water Fountain",
-          emoji: "🚰",
+          emoji: "💧",
           useBenchImg: false,
         },
         bathroom: {
-          mainText: "Go potty",
-          subText: "Nearest open bathroom",
-          genericName: "Public Bathroom",
+          mainText: "Use the facilities",
+          subText: "Nearest open restroom",
+          genericName: "Public Restroom",
           libraryResourceName: "Indoor Public Restroom",
           emoji: "🚻",
           useBenchImg: false,
         },
+      };
+
+      const WATER_FILTER_SUBTEXT = {
+        all: "Nearest water fountain",
+        dog: "Nearest dog bowl fountain",
+        bottle: "Nearest bottle filler",
       };
 
       const ONE_MILE_METERS = 1609.344;
@@ -1187,6 +1253,7 @@ import Layout from '../layouts/Project.astro';
       const state = {
         step: "need",
         need: null,
+        waterFilter: "all",
         userLat: null,
         userLon: null,
         userLocationLabel: "",
@@ -1220,7 +1287,12 @@ import Layout from '../layouts/Project.astro';
             : meta.emoji;
         }
         if (mainEl) mainEl.textContent = meta.mainText;
-        if (subEl) subEl.textContent = meta.subText;
+        if (subEl) {
+          subEl.textContent =
+            state.need === "water_fountain"
+              ? WATER_FILTER_SUBTEXT[state.waterFilter] || meta.subText
+              : meta.subText;
+        }
 
         slot.classList.remove("hidden");
       }
@@ -1390,12 +1462,21 @@ import Layout from '../layouts/Project.astro';
         return `🚶 ~${walkMins} min walk (${distStr})`;
       }
 
+      function matchesWaterFilter(item) {
+        if (state.need !== "water_fountain" || state.waterFilter === "all") return true;
+        const sub = item.subtypes || {};
+        if (state.waterFilter === "dog") return Boolean(sub.dogFountain);
+        if (state.waterFilter === "bottle") return Boolean(sub.bottleFiller);
+        return true;
+      }
+
       function findClosestOpenAmenity() {
         const sfNow = getSfNow();
         let best = null;
 
         for (const item of allAmenities) {
           if (!item.categories.includes(state.need)) continue;
+          if (!matchesWaterFilter(item)) continue;
           if (state.skippedIds.has(item.id)) continue;
 
           const access = evaluateAmenityAccess(item, sfNow);
@@ -1415,6 +1496,7 @@ import Layout from '../layouts/Project.astro';
 
         for (const item of allAmenities) {
           if (!item.categories.includes(state.need)) continue;
+          if (!matchesWaterFilter(item)) continue;
           if (state.skippedIds.has(item.id)) continue;
 
           const distFromOriginal = haversineMeters(anchorLat, anchorLon, item.lat, item.lon);
@@ -2076,17 +2158,37 @@ import Layout from '../layouts/Project.astro';
       function init() {
         document.getElementById("changeNeedBtn")?.addEventListener("click", () => {
           state.need = null;
+          state.waterFilter = "all";
           state.skippedIds.clear();
           showScreen("need");
+        });
+
+        document.querySelectorAll(".hydrate-subcard").forEach((subBtn) => {
+          subBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            state.need = "water_fountain";
+            state.waterFilter = subBtn.getAttribute("data-water-filter") || "all";
+            state.skippedIds.clear();
+            showScreen("location");
+          });
         });
 
         document.querySelectorAll(".need-card[data-need]").forEach((btn) => {
           btn.addEventListener("click", () => {
             const needKey = btn.getAttribute("data-need");
             state.need = needKey;
+            state.waterFilter = "all";
             state.skippedIds.clear();
             showScreen("location");
           });
+          if (btn.tagName !== "BUTTON") {
+            btn.addEventListener("keydown", (e) => {
+              if ((e.key === "Enter" || e.key === " ") && e.target === btn) {
+                e.preventDefault();
+                btn.click();
+              }
+            });
+          }
         });
 
         document.getElementById("shareGpsBtn")?.addEventListener("click", () => {
