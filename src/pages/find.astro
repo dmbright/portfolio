@@ -277,6 +277,18 @@ import Layout from '../layouts/Project.astro';
       <details>
         <summary>View Recent Updates &amp; Technical Decisions</summary>
         <div class="changelog-content">
+          <h4>[2026-12-10] — Automated Weekly DataSF Sync</h4>
+          <p><strong>What Changed:</strong></p>
+          <ul>
+            <li>Added a scheduled GitHub Action (<code>update-datasf.yml</code>) and Python Socrata API fetcher (<code>scripts/update_sf_amenities.py</code>) that checks <code>wfq4-upmv</code>, <code>5buk-jp7b</code>, and <code>e3jj-mbb3</code> every Monday and refreshes <code>public/sf_amenities.js</code> whenever DataSF records change.</li>
+            <li>Synced the first live update from DataSF, growing the dataset from 7,560 to 7,651 public amenities.</li>
+          </ul>
+          <h4>[2026-12-09] — Hydration Sub-Filters (Dog Bowl &amp; Bottle Filler)</h4>
+          <p><strong>What Changed:</strong></p>
+          <ul>
+            <li>Added three direct sub-paths inside the 💧 Hydrate card: <strong>Any fountain</strong>, <strong>🐕 Dog bowl</strong>, and <strong>🚰 Bottle filler</strong>, filtering both results and 1-mile nearby map pins to fountains explicitly tagged in DataSF.</li>
+            <li>Updated restroom copy to <strong>Use the facilities</strong> and aligned card widths across mobile and desktop.</li>
+          </ul>
           <h4>[2026-11-05] — Step-by-Step Flow, Live Intersection Autofiller &amp; Interactive Map</h4>
           <p><strong>What Changed:</strong></p>
           <ul>
