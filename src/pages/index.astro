@@ -2,7 +2,7 @@
 import Layout from '../layouts/Page.astro';
 
 // Easily add, remove, or edit your projects here
-const projects = [
+const aiProjects = [
 	{
 		title: "📍 SF Public Amenity Finder",
 		description: "A mobile-first web app unifying 7,500+ DataSF open data records and SF Public Library schedules to find the nearest open bathroom, water fountain, trash can, or bench—with one-tap missing-asset reporting.",
@@ -19,6 +19,14 @@ const projects = [
 		link: "/gmail-spam-rake"
 	},
 	{
+		title: "📚 Goodreads + SFPL (or a library near you!)",
+		description: "A Chrome plug-in that adds Goodreads ratings to entries for books within the search experience for libraries using Bibliocommons for their catalogs.",
+		link: "/goodreads-sfpl",
+		inProgress: true
+	}
+];
+const nonAiProjects = [
+	{
 		title: "👣 Whose 15-Minute City?",
 		description: "The blog post version of my capstone masters project, an equity-focused GIS analysis of accessibility in my hometown of Chicago. Full paper's linked too!",
 		link: "https://metroplanning.org/whose-15-minute-city-measuring-equity-of-access-in-chicago/"
@@ -32,13 +40,6 @@ const projects = [
 		title: "🗺️ Bright Over There",
 		description: "Writing and photography from my personal travels.",
 		link: "https://brightoverthere.tumblr.com/"
-	}
-];
-const inprogress = [
-	{
-		title: "Goodreads + SFPL (or a library near you!)",
-		description: "A Chrome plug-in that adds Goodreads ratings to entries for books within the search experience for libraries using Bibliocommons for their catalogs.",
-		link: "#"
 	}
 ];
 ---
@@ -55,30 +56,36 @@ const inprogress = [
 	<hr />
 
 	<section class="projects-section">
-		<h2>✅ Things I've made</h2>
+		<h2>🤖 Tools enabled by AI</h2>
 		
 		<div class="project-grid">
-			{projects.map((project) => (
+			{aiProjects.map((project) => (
+				<div class="project-card">
+					<div>
+						<h3>{project.title}</h3>
+						<p>{project.description}</p>
+					</div>
+					<div class="card-footer">
+						{project.link !== "#" ? (
+							<a href={project.link} class="project-link">Check it out →</a>
+						) : (
+							<span class="project-link disabled">Repo private / Coming soon</span>
+						)}
+						{project.inProgress && <span class="status-pill">🚧 In progress</span>}
+					</div>
+				</div>
+			))}
+		</div>
+
+		<h2>✍️ Writing, research &amp; photography (no AI)</h2>
+		
+		<div class="project-grid">
+			{nonAiProjects.map((project) => (
 				<div class="project-card">
 					<h3>{project.title}</h3>
 					<p>{project.description}</p>
 					{project.link !== "#" ? (
 						<a href={project.link} class="project-link">Check it out →</a>
-					) : (
-						<span class="project-link disabled">Repo private / Coming soon</span>
-					)}
-				</div>
-			))}
-		</div>
-		<h2>🚧 Things I'm making (in progress) </h2>
-		
-		<div class="project-grid">
-			{inprogress.map((inprogress) => (
-				<div class="project-card">
-					<h3>{inprogress.title}</h3>
-					<p>{inprogress.description}</p>
-					{inprogress.link !== "#" ? (
-						<a href={inprogress.link} class="project-link">Check it out →</a>
 					) : (
 						<span class="project-link disabled">Repo private / Coming soon</span>
 					)}
@@ -123,6 +130,28 @@ const inprogress = [
 	
 	.project-card h3 { margin-top: 0; font-size: 1.3rem; margin-bottom: 0.5rem; }
 	.project-card p { font-size: 1rem; color: #555; line-height: 1.5; margin-bottom: 1.5rem; }
+	.card-footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-top: auto;
+	}
+	.card-footer .project-link { margin-top: 0; }
+	.status-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		margin-left: auto;
+		font-size: 0.75rem;
+		font-weight: 600;
+		padding: 4px 10px;
+		border-radius: 999px;
+		background: #fef3c7;
+		border: 1px solid #f59e0b;
+		color: #92400e;
+		white-space: nowrap;
+	}
 	
 	.project-link {
 		font-weight: 600;

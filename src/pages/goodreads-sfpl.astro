@@ -1,0 +1,228 @@
+---
+import Layout from '../layouts/Project.astro';
+---
+
+<Layout
+  title="Goodreads + SFPL (In Progress)"
+  description="Building a Chrome extension to show Goodreads ratings directly inside BiblioCommons library catalogs—and the rate-limiting roadblock keeping it in construction."
+  pubDate={new Date()}
+>
+  <div class="project-page">
+    <header class="hero">
+      <div class="pill-row">
+        <span class="pill status">🚧 In Construction</span>
+        <span class="pill tech">Chrome Extension (MV3)</span>
+        <span class="pill catalog">BiblioCommons / SFPL</span>
+      </div>
+      <h1>📚 Goodreads + SFPL</h1>
+      <p class="subtitle">
+        A Chrome extension that pulls Goodreads ratings directly into San Francisco Public Library (and other BiblioCommons) catalog pages—so you can tell at a glance if a book is worth borrowing.
+      </p>
+    </header>
+
+    <div class="status-box">
+      <p class="status-title">Status: Ready to try locally • Chrome Web Store prep in progress</p>
+      <p class="status-body">
+        After tuning request pacing and fixing BiblioCommons SPA navigation, the extension is fast and reliable enough for everyday use. I’m prepping it for the Chrome Web Store, and in the meantime you can load it locally as an unpacked extension.
+      </p>
+    </div>
+
+    <hr />
+
+    <section class="section">
+      <h2>The Intent</h2>
+      <p>
+        When browsing SF Public Library’s catalog—whether searching by author, checking curated lists, or scanning holds—it’s hard to tell quickly which titles are worth reading. Every time I saw an interesting book, I had to copy the title, open a new tab to Goodreads, search for it, and click through to the right edition.
+      </p>
+      <p>
+        I wanted a small, unobtrusive badge right under each book’s title/author on the library page showing its Goodreads score (e.g., <code>★ 4.30</code>) and linking straight to that book’s Goodreads page.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2>How It Evolved</h2>
+      <div class="timeline">
+        <div class="step">
+          <span class="step-num">1</span>
+          <div>
+            <h4>Simple Link Injector</h4>
+            <p>Started with a tiny content script that grabbed <code>cp-title</code> headings on SFPL and added a clickable Goodreads search link next to each title.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="step-num">2</span>
+          <div>
+            <h4>Hitting the API Wall</h4>
+            <p>Goodreads retired its public API in 2020. Trying a Cloudflare Worker proxy ran into AWS WAF bot challenges on data-center IPs, Google Books 429 rate limits, and Open Library having a much smaller (and different) rating pool.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="step-num">3</span>
+          <div>
+            <h4>Direct Browser Lookups &amp; Accuracy Fixes</h4>
+            <p>Moved lookups into the extension’s background service worker using Goodreads’ <code>auto_complete</code> JSON endpoint, added local caching in <code>chrome.storage.local</code>, and built scoring rules to filter out self-published summary/study-guide spam, foreign editions, and MARC author birth/death years.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="step-num">4</span>
+          <div>
+            <h4>Viewport Lazy-Loading &amp; Timing Telemetry</h4>
+            <p>Added an <code>IntersectionObserver</code> so offscreen books don’t queue up until you scroll near them, plus a popup dashboard tracking <code>queueWaitMs</code>, <code>fetchMs</code>, and end-to-end latency per book.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <hr />
+
+    <section class="section">
+      <h2>The Roadblock &amp; What I Learned</h2>
+      <p>
+        Because there’s no official Goodreads API, every uncached book on a search page has to be fetched politely from Goodreads’ web endpoints behind AWS WAF:
+      </p>
+      <ul class="roadblock-list">
+        <li><strong>Burst limits vs. perceived speed:</strong> Firing requests concurrently makes a page populate fast, but even a short burst across consecutive searches can trip Goodreads’ undocumented WAF rate-limiter.</li>
+        <li><strong>Queue wait time:</strong> Spacing requests out sequentially avoids blocks, but on a page with 10+ visible titles, items further down the screen end up waiting several seconds in line.</li>
+        <li><strong>SPA DOM reuse &amp; edge cases:</strong> BiblioCommons’ React frontend reuses card DOM nodes during in-tab searches, and non-Latin catalog titles needed Unicode-aware normalization so they wouldn’t stall the queue.</li>
+      </ul>
+      <p>
+        With start-to-start request pacing (<code>CONCURRENCY = 3</code>, <code>180 ms</code> gap), live DOM badge checks, and viewport-only lazy loading, real-world searches now populate ~67–80% of visible titles under <code>1s</code> and the rest under <code>1.5s</code>—with zero rate-limit blocks. Even though it didn’t hit a strict 80%-every-time SLA, testing it in the browser taught me a useful lesson about metric setting: when the experience feels solid and unblocked in practice, it’s ready to share.
+      </p>
+    </section>
+
+    <hr />
+
+    <section class="section">
+      <h2>Try It Yourself (Load Unpacked)</h2>
+      <p>
+        While the Chrome Web Store listing is being prepared, you can install it locally in under a minute:
+      </p>
+      <ol class="roadblock-list">
+        <li>Clone or download the extension from <a href="https://github.com/dmbright/bibliocommons-goodreads-ratings" target="_blank" rel="noopener noreferrer">GitHub (<code>dmbright/bibliocommons-goodreads-ratings</code>) ↗</a>.</li>
+        <li>Open <code>chrome://extensions</code> and toggle on <strong>Developer mode</strong> (top right).</li>
+        <li>Click <strong>Load unpacked</strong> and select the extension folder containing <code>manifest.json</code>.</li>
+        <li>Visit <a href="https://sfpl.bibliocommons.com" target="_blank" rel="noopener noreferrer">sfpl.bibliocommons.com</a> (or any BiblioCommons library) and search for a book or author.</li>
+      </ol>
+    </section>
+  </div>
+
+  <style>
+    .project-page {
+      padding: 1rem 0 3rem;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 0.75rem;
+    }
+    .pill {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #eee;
+      color: #333;
+    }
+    .pill.status { background: #fff3cd; color: #856404; }
+    .pill.tech { background: #e3f2fd; color: #0d47a1; }
+    .pill.catalog { background: #f4f1ea; color: #382110; }
+
+    .subtitle {
+      font-size: 1.15rem;
+      line-height: 1.6;
+      color: #444;
+      margin-top: 0.5rem;
+    }
+
+    .status-box {
+      margin-top: 1.75rem;
+      padding: 1.15rem 1.25rem;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 12px;
+    }
+    .status-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: #92400e;
+      margin: 0 0 0.35rem 0;
+    }
+    .status-body {
+      font-size: 0.95rem;
+      color: #78350f;
+      margin: 0;
+      line-height: 1.55;
+    }
+
+    .section h2 {
+      font-size: 1.5rem;
+      margin-bottom: 0.75rem;
+    }
+    .section p {
+      color: #333;
+      line-height: 1.65;
+      margin-bottom: 1rem;
+    }
+
+    .timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 1rem;
+    }
+    .step {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      background: #fff;
+      border: 1px solid #e5e5e5;
+      border-radius: 10px;
+      padding: 1rem 1.15rem;
+    }
+    .step-num {
+      flex-shrink: 0;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #382110;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+    }
+    .step h4 {
+      margin: 0 0 0.25rem 0;
+      font-size: 1rem;
+    }
+    .step p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: #555;
+      line-height: 1.5;
+    }
+
+    .roadblock-list {
+      padding-left: 1.25rem;
+      color: #333;
+      line-height: 1.65;
+      margin-bottom: 1rem;
+    }
+    .roadblock-list li {
+      margin-bottom: 0.5rem;
+    }
+
+    code {
+      background: #f4f1ea;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 0.88em;
+    }
+  </style>
+</Layout>
