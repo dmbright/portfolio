@@ -1,0 +1,266 @@
+---
+import Layout from '../layouts/Project.astro';
+---
+
+<Layout
+  title="Gmail Spam Rake"
+  description="A lightweight Google Apps Script that rakes your Gmail inbox for your top 20 sender domains so you can prioritize unsubscribing from the worst offenders."
+  pubDate={new Date()}
+>
+  <div class="project-page">
+    <header class="hero">
+      <div class="pill-row">
+        <span class="pill apps-script">Google Apps Script</span>
+        <span class="pill gmail">GmailApp</span>
+        <span class="pill privacy">100% In-Account</span>
+      </div>
+      <h1>🧹 Gmail Spam Rake</h1>
+      <p class="subtitle">
+        A lightweight Google Apps Script (built with Gemini) that rakes your Gmail inbox in safe batches and ranks your top 20 sender domains—so you can unsubscribe from the worst offenders first.
+      </p>
+    </header>
+
+    <div class="cta-box">
+      <div class="cta-buttons">
+        <a href="https://github.com/dmbright/gmail-spam-rake" target="_blank" rel="noopener noreferrer" class="btn primary">
+          View Source on GitHub ↗
+        </a>
+        <a href="https://script.google.com/" target="_blank" rel="noopener noreferrer" class="btn secondary">
+          Open Google Apps Script ↗
+        </a>
+      </div>
+      <p class="cta-note">
+        Free &amp; open-source (MIT License) • Runs inside your own Google account • Zero external servers or third-party OAuth
+      </p>
+    </div>
+
+    <hr />
+
+    <section class="section">
+      <h2>Why I Built This</h2>
+      <p>
+        Unsubscribing from one email at a time barely makes a dent when a small handful of retailers, newsletters, and automated senders generate most of your inbox noise.
+      </p>
+      <p>
+        Instead of granting a third-party inbox-cleaning app full read/write access to my email, I built a small <strong>Google Apps Script</strong> with Gemini that runs directly inside my own Google account. It scans recent inbox threads, groups messages by sender domain, and prints a ranked hit list so I know exactly which domains to unsubscribe from or filter first.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2>What It Does</h2>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <h3>📦 Batch-Safe Inbox Scanning</h3>
+          <p>Fetches up to <code>2,000</code> inbox threads in chunks of <code>500</code> via <code>GmailApp.getInboxThreads()</code> to avoid memory spikes and stay well within Apps Script execution limits.</p>
+        </div>
+        <div class="feature-card">
+          <h3>🏷️ Sender Domain Aggregation</h3>
+          <p>Parses each message's <code>From</code> header, extracts and normalizes the domain (e.g., <code>news@example.com</code> → <code>example.com</code>), and tallies total email volume.</p>
+        </div>
+        <div class="feature-card">
+          <h3>🏆 Ranked Top-20 Offenders</h3>
+          <p>Sorts domains in descending order by message count and outputs a clean Top 20 list in the Execution Log—making high-impact unsubscribes obvious at a glance.</p>
+        </div>
+        <div class="feature-card">
+          <h3>🔒 Read-Only &amp; Private</h3>
+          <p>Never deletes, archives, labels, or modifies any emails, and makes zero external network requests. Everything stays in your own Google account.</p>
+        </div>
+      </div>
+    </section>
+
+    <hr />
+
+    <section class="section">
+      <h2>How Anyone Can Run It (2 Minutes, No Local Setup)</h2>
+      <div class="setup-steps">
+        <div class="step">
+          <span class="step-num">1</span>
+          <div>
+            <h4>Create a New Apps Script Project</h4>
+            <p>
+              Open <a href="https://script.google.com/" target="_blank" rel="noopener noreferrer">script.google.com</a> and click <strong>New project</strong>.
+            </p>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="step-num">2</span>
+          <div>
+            <h4>Paste <code>Code.gs</code></h4>
+            <p>
+              Copy <code>Code.gs</code> from the <a href="https://github.com/dmbright/gmail-spam-rake" target="_blank" rel="noopener noreferrer">GitHub repository</a>, paste it into the editor, and click <strong>Save</strong>.
+            </p>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="step-num">3</span>
+          <div>
+            <h4>Run &amp; Authorize</h4>
+            <p>
+              Select <code>getTopSendersByDomain</code> and click <strong>Run</strong>. Grant Gmail access when prompted (you are only authorizing your own script in your own Google account).
+            </p>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="step-num">4</span>
+          <div>
+            <h4>Review Your Top 20 in the Execution Log</h4>
+            <p>
+              Read the ranked list printed in the Execution Log, then search those top domains in Gmail to unsubscribe or batch-archive in seconds.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <style>
+    .project-page {
+      padding: 1rem 0 3rem;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 0.75rem;
+    }
+    .pill {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #eee;
+      color: #333;
+    }
+    .pill.apps-script { background: #e3f2fd; color: #0d47a1; }
+    .pill.gmail { background: #fce8e6; color: #c5221f; }
+    .pill.privacy { background: #e8f5e9; color: #1b5e20; }
+
+    .subtitle {
+      font-size: 1.15rem;
+      line-height: 1.6;
+      color: #444;
+      margin-top: 0.5rem;
+    }
+
+    .cta-box {
+      margin-top: 1.75rem;
+      padding: 1.25rem;
+      background: #fff;
+      border: 1px solid #e5e5e5;
+      border-radius: 12px;
+    }
+    .cta-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .btn {
+      display: inline-block;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      text-decoration: none;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:hover {
+      transform: translateY(-1px);
+    }
+    .btn.primary {
+      background: #111;
+      color: #fff;
+    }
+    .btn.secondary {
+      background: #f3f4f6;
+      color: #111;
+      border: 1px solid #d1d5db;
+    }
+    .cta-note {
+      font-size: 0.82rem;
+      color: #666;
+      margin: 0.75rem 0 0 0;
+    }
+
+    .section h2 {
+      font-size: 1.5rem;
+      margin-bottom: 0.75rem;
+    }
+    .section p {
+      color: #333;
+      line-height: 1.65;
+      margin-bottom: 1rem;
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-top: 1rem;
+    }
+    .feature-card {
+      background: #fff;
+      border: 1px solid #e5e5e5;
+      border-radius: 10px;
+      padding: 1.15rem;
+    }
+    .feature-card h3 {
+      margin: 0 0 0.5rem 0;
+      font-size: 1.05rem;
+    }
+    .feature-card p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: #555;
+      line-height: 1.5;
+    }
+
+    .setup-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-top: 1.25rem;
+    }
+    .step {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      background: #fff;
+      border: 1px solid #e5e5e5;
+      border-radius: 10px;
+      padding: 1.1rem;
+    }
+    .step-num {
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #111;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .step h4 {
+      margin: 0 0 0.35rem 0;
+      font-size: 1rem;
+    }
+    .step p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: #444;
+      line-height: 1.5;
+    }
+
+    code {
+      background: rgba(0, 0, 0, 0.06);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.85em;
+    }
+  </style>
+</Layout>
