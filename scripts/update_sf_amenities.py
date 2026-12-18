@@ -623,6 +623,64 @@ def load_existing_payload(path: str):
         return None
 
 
+def compute_refresh_entry(existing, new_payload: dict) -> dict:
+    """Compute human-readable category deltas (e.g., '+3 water fountains, -1 bench') between snapshots."""
+    date_str = new_payload["generatedAt"]
+    new_counts = new_payload["counts"]
+
+    if not existing or not existing.get("counts"):
+        return {
+            "date": date_str,
+            "totalRecords": new_counts["totalRecords"],
+            "summary": f"Initial DataSF snapshot ({new_counts['totalRecords']:,} amenities)",
+            "deltas": {},
+        }
+
+    old_counts = existing["counts"]
+    cat_labels = [
+        ("bathroom", "bathroom", "bathrooms"),
+        ("water_fountain", "water fountain", "water fountains"),
+        ("garbage_can", "trash can", "trash cans"),
+        ("bench", "bench", "benches"),
+        ("libraries", "library", "libraries"),
+    ]
+
+    deltas = {}
+    parts = []
+    for key, singular, plural in cat_labels:
+        diff = new_counts.get(key, 0) - old_counts.get(key, 0)
+        deltas[key] = diff
+        if diff != 0:
+            sign = "+" if diff > 0 else ""
+            label = singular if abs(diff) == 1 else plural
+            parts.append(f"{sign}{diff} {label}")
+
+    if not parts:
+        # Metadata/coordinates changed without net category count changes
+        old_by_id = {a["id"]: a for a in existing.get("amenities", [])}
+        new_by_id = {a["id"]: a for a in new_payload.get("amenities", [])}
+        added = len(set(new_by_id) - set(old_by_id))
+        removed = len(set(old_by_id) - set(new_by_id))
+        updated = sum(1 for k in set(new_by_id) & set(old_by_id) if new_by_id[k] != old_by_id[k])
+        summary_bits = []
+        if added:
+            summary_bits.append(f"+{added} added")
+        if removed:
+            summary_bits.append(f"-{removed} removed")
+        if updated:
+            summary_bits.append(f"{updated} updated")
+        summary = ", ".join(summary_bits) if summary_bits else "Metadata refreshed"
+    else:
+        summary = ", ".join(parts)
+
+    return {
+        "date": date_str,
+        "totalRecords": new_counts["totalRecords"],
+        "summary": summary,
+        "deltas": deltas,
+    }
+
+
 def main():
     new_payload = build_payload()
     existing = load_existing_payload(OUT_JS_PATH)
@@ -634,12 +692,16 @@ def main():
         print("No changes detected in DataSF amenities or intersections. Skipping write.")
         return
 
+    prior_log = (existing or {}).get("refreshLog") or []
+    entry = compute_refresh_entry(existing, new_payload)
+    new_payload["refreshLog"] = [entry] + prior_log[:29]
+
     with open(OUT_JS_PATH, "w", encoding="utf-8") as f:
         f.write("window.SF_AMENITIES_DATA = ")
         json.dump(new_payload, f, separators=(",", ":"))
         f.write(";\n")
 
-    print("Updated", OUT_JS_PATH, "with counts:", json.dumps(new_payload["counts"]))
+    print("Updated", OUT_JS_PATH, "with counts:", json.dumps(new_payload["counts"]), "diff:", entry["summary"])
 
 
 if __name__ == "__main__":

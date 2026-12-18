@@ -199,8 +199,12 @@ import Layout from '../layouts/Project.astro';
       </div>
     </section>
 
-    <!-- Subtle App Feedback Footer -->
+    <!-- Subtle App Footer -->
     <footer class="app-footer">
+      <button type="button" class="feedback-trigger-btn" id="jumpRefreshLogBtn">
+        🕒 Data updated <span id="dataLastUpdated">--</span>
+      </button>
+      <span class="footer-sep" aria-hidden="true">·</span>
       <button type="button" class="feedback-trigger-btn" id="openFeedbackBtn">
         💬 Send app feedback
       </button>
@@ -272,11 +276,26 @@ import Layout from '../layouts/Project.astro';
       </div>
     </section>
 
+    <!-- Data Refresh Log Drawer (populated automatically from sf_amenities.js) -->
+    <section class="changelog-drawer" id="dataRefreshSection">
+      <details id="dataRefreshDetails">
+        <summary>Data Refresh Log (Auto-synced from DataSF)</summary>
+        <div class="changelog-content">
+          <ul id="dataRefreshLogList" style="margin-bottom: 0;"></ul>
+        </div>
+      </details>
+    </section>
+
     <!-- Changelog Drawer -->
     <section class="changelog-drawer">
       <details>
         <summary>View Recent Updates &amp; Technical Decisions</summary>
         <div class="changelog-content">
+          <h4>[2026-12-18] — Transparent "Last Updated" &amp; Data Refresh Log</h4>
+          <p><strong>What Changed:</strong></p>
+          <ul>
+            <li>Added a live <strong>Data updated</strong> timestamp to the app footer and an automated <strong>Data Refresh Log</strong> tracking per-category additions and removals (bathrooms, water fountains, trash cans, benches, libraries) whenever DataSF changes.</li>
+          </ul>
           <h4>[2026-12-10] — Automated Weekly DataSF Sync</h4>
           <p><strong>What Changed:</strong></p>
           <ul>
@@ -979,6 +998,16 @@ import Layout from '../layouts/Project.astro';
     .app-footer {
       padding: 8px 0 16px;
       text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .footer-sep {
+      color: var(--text-muted);
+      font-size: 0.8rem;
     }
 
     .feedback-trigger-btn {
@@ -2167,7 +2196,45 @@ import Layout from '../layouts/Project.astro';
           .replace(/'/g, "&#39;");
       }
 
+      function renderDataFreshness() {
+        const updatedEl = document.getElementById("dataLastUpdated");
+        if (updatedEl && payload.generatedAt) {
+          const [y, m, d] = payload.generatedAt.split("-").map(Number);
+          const dt = new Date(y, (m || 1) - 1, d || 1);
+          updatedEl.textContent = dt.toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          });
+        }
+
+        const logList = document.getElementById("dataRefreshLogList");
+        const logs = payload.refreshLog || [];
+        if (logList) {
+          if (logs.length === 0) {
+            logList.innerHTML = `<li><strong>${escapeHtml(payload.generatedAt || "Latest")}</strong> — ${(payload.counts?.totalRecords || allAmenities.length).toLocaleString()} amenities loaded.</li>`;
+          } else {
+            logList.innerHTML = logs
+              .map(
+                (entry) =>
+                  `<li><strong>${escapeHtml(entry.date)}</strong>: ${escapeHtml(entry.summary)} <span style="color:#64748b;">(${Number(entry.totalRecords || 0).toLocaleString()} total)</span></li>`
+              )
+              .join("");
+          }
+        }
+      }
+
       function init() {
+        renderDataFreshness();
+
+        document.getElementById("jumpRefreshLogBtn")?.addEventListener("click", () => {
+          const details = document.getElementById("dataRefreshDetails");
+          if (details) {
+            details.open = true;
+            details.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        });
+
         document.getElementById("changeNeedBtn")?.addEventListener("click", () => {
           state.need = null;
           state.waterFilter = "all";
