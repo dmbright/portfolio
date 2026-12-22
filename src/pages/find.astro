@@ -291,6 +291,11 @@ import Layout from '../layouts/Project.astro';
       <details>
         <summary>View Recent Updates &amp; Technical Decisions</summary>
         <div class="changelog-content">
+          <h4>[2026-12-22] — Google Analytics 4 Usage &amp; Search Funnel Tracking</h4>
+          <p><strong>What Changed:</strong></p>
+          <ul>
+            <li>Added Google Analytics 4 (GA4) support across the portfolio (<code>GA_MEASUREMENT_ID</code> in <code>src/consts.ts</code>) and custom search funnel events (category selected, hydration sub-filter, GPS vs. manual address resolution source, closest result metrics, Directions clicks, missing-asset reports, and satellite/nearby pin interactions).</li>
+          </ul>
           <h4>[2026-12-18] — Transparent "Last Updated" &amp; Data Refresh Log</h4>
           <p><strong>What Changed:</strong></p>
           <ul>
@@ -1295,6 +1300,8 @@ import Layout from '../layouts/Project.astro';
         step: "need",
         need: null,
         waterFilter: "all",
+        locationMethod: "unknown",
+        searchCountInSession: 0,
         userLat: null,
         userLon: null,
         userLocationLabel: "",
@@ -1305,6 +1312,25 @@ import Layout from '../layouts/Project.astro';
         isSatellite: false,
         humanVerified: false,
       };
+
+      function trackEvent(eventName, params = {}) {
+        window.__SF_ANALYTICS_LOG = window.__SF_ANALYTICS_LOG || [];
+        const cleanParams = {
+          app_surface: "portfolio_find",
+          ...params,
+        };
+        window.__SF_ANALYTICS_LOG.push({
+          event: eventName,
+          params: cleanParams,
+          ts: new Date().toISOString(),
+        });
+        if (typeof window.gtag === "function") {
+          window.gtag("event", eventName, cleanParams);
+        }
+        if (window.location.search.includes("debug_analytics=1")) {
+          console.debug("[Analytics]", eventName, cleanParams);
+        }
+      }
 
       function updateTopNeedCard() {
         const slot = document.getElementById("selectedNeedHeader");
@@ -1648,6 +1674,10 @@ import Layout from '../layouts/Project.astro';
 
       function toggleSatelliteView() {
         state.isSatellite = !state.isSatellite;
+        trackEvent("satellite_toggled", {
+          view_mode: state.isSatellite ? "satellite" : "street",
+          need_category: state.need || "none",
+        });
         const btn = document.getElementById("satToggleBtn");
         if (btn) {
           btn.textContent = state.isSatellite ? "🗺️ Street Map" : "🛰️ Satellite";
@@ -1707,6 +1737,12 @@ import Layout from '../layouts/Project.astro';
           }).addTo(nearbyLayerGroup);
 
           marker.on("click", () => {
+            trackEvent("nearby_pin_selected", {
+              need_category: state.need,
+              amenity_id: entry.item.id,
+              amenity_name: entry.item.name,
+              distance_feet: Math.round(entry.distMeters * 3.28084),
+            });
             selectMatchOnResultScreen(entry, false, true);
           });
 
@@ -1833,12 +1869,36 @@ import Layout from '../layouts/Project.astro';
       function computeAndShowResult() {
         const match = findClosestOpenAmenity();
         if (!match) {
+          trackEvent("amenity_no_open_result", {
+            need_category: state.need,
+            water_filter: state.waterFilter,
+            location_method: state.locationMethod,
+          });
           alert("No currently open matching amenities were found in San Francisco right now.");
           return;
         }
 
+        state.searchCountInSession += 1;
         state.originalResultCoords = { lat: match.item.lat, lon: match.item.lon };
         state.nearbyWithinMile = computeNearbyWithinOneMile(match.item.lat, match.item.lon);
+
+        trackEvent("amenity_search_result", {
+          need_category: state.need,
+          water_filter: state.waterFilter,
+          location_method: state.locationMethod,
+          search_index: state.searchCountInSession,
+          amenity_id: match.item.id,
+          amenity_name: match.item.name,
+          agency: match.item.agency,
+          dataset_id: match.item.datasetId,
+          is_library: Boolean(match.item.isLibrary),
+          neighborhood: match.item.neighborhood || "Unknown",
+          distance_feet: Math.round(match.distMeters * 3.28084),
+          walk_minutes: Math.max(1, Math.round(match.distMeters / 78)),
+          is_24h: Boolean(match.access && match.access.is24h),
+          skipped_count: state.skippedIds.size,
+          nearby_count_1mi: state.nearbyWithinMile.length,
+        });
 
         selectMatchOnResultScreen(match, true, false);
       }
@@ -1882,6 +1942,12 @@ import Layout from '../layouts/Project.astro';
         if (state.currentMatch && state.currentMatch.item) {
           const missingItem = state.currentMatch.item;
           state.skippedIds.add(missingItem.id);
+          state.locationMethod = "next_nearest";
+          trackEvent("next_nearest_clicked", {
+            need_category: state.need,
+            skipped_amenity_id: missingItem.id,
+            skipped_count: state.skippedIds.size,
+          });
           state.userLat = missingItem.lat;
           state.userLon = missingItem.lon;
           state.userLocationLabel = `Near ${missingItem.address || missingItem.name}`;
@@ -2086,10 +2152,17 @@ import Layout from '../layouts/Project.astro';
         });
       }
 
-      function selectSuggestion(chosen) {
+      function selectSuggestion(chosen, matchSource = "autocomplete") {
         const input = document.getElementById("manualAddressInput");
         if (input) input.value = chosen.label;
         renderSuggestionsDropdown([]);
+        state.locationMethod = matchSource === "autocomplete" ? "autocomplete" : "manual_address";
+        trackEvent("address_search_resolved", {
+          need_category: state.need,
+          match_source: matchSource,
+          resolved_label: chosen.label,
+          neighborhood: chosen.neighborhood || "",
+        });
         state.userLat = chosen.lat;
         state.userLon = chosen.lon;
         state.userLocationLabel = chosen.label;
@@ -2136,10 +2209,14 @@ import Layout from '../layouts/Project.astro';
         if (!query) return;
 
         renderSuggestionsDropdown([]);
+        trackEvent("address_search_submitted", {
+          need_category: state.need,
+          search_term: query.slice(0, 100),
+        });
 
         const localHits = matchLocalIntersections(query, 1);
         if (localHits.length > 0) {
-          selectSuggestion(localHits[0]);
+          selectSuggestion(localHits[0], "local_intersection");
           return;
         }
 
@@ -2151,7 +2228,7 @@ import Layout from '../layouts/Project.astro';
           const osmInt = await queryOsmOverpassIntersection(streets[0], streets[1]);
           if (osmInt.length > 0) {
             if (submitBtn) submitBtn.textContent = "Find Closest →";
-            selectSuggestion(osmInt[0]);
+            selectSuggestion(osmInt[0], "osm_overpass");
             return;
           }
         }
@@ -2159,7 +2236,7 @@ import Layout from '../layouts/Project.astro';
         const arcHits = await queryArcGisCandidates(query);
         if (arcHits.length > 0) {
           if (submitBtn) submitBtn.textContent = "Find Closest →";
-          selectSuggestion(arcHits[0]);
+          selectSuggestion(arcHits[0], "arcgis");
           return;
         }
 
@@ -2177,13 +2254,17 @@ import Layout from '../layouts/Project.astro';
                 label: hit.display_name.split(",").slice(0, 2).join(", "),
                 lat: parseFloat(hit.lat),
                 lon: parseFloat(hit.lon),
-              });
+              }, "nominatim");
               return;
             }
           }
         } catch (_e) {}
 
         if (submitBtn) submitBtn.textContent = "Find Closest →";
+        trackEvent("address_search_not_found", {
+          need_category: state.need,
+          search_term: query.slice(0, 100),
+        });
         alert("Could not find that address or intersection in San Francisco.");
       }
 
@@ -2228,6 +2309,7 @@ import Layout from '../layouts/Project.astro';
         renderDataFreshness();
 
         document.getElementById("jumpRefreshLogBtn")?.addEventListener("click", () => {
+          trackEvent("refresh_log_opened");
           const details = document.getElementById("dataRefreshDetails");
           if (details) {
             details.open = true;
@@ -2236,6 +2318,7 @@ import Layout from '../layouts/Project.astro';
         });
 
         document.getElementById("changeNeedBtn")?.addEventListener("click", () => {
+          trackEvent("need_changed", { previous_need: state.need || "none" });
           state.need = null;
           state.waterFilter = "all";
           state.skippedIds.clear();
@@ -2248,6 +2331,10 @@ import Layout from '../layouts/Project.astro';
             state.need = "water_fountain";
             state.waterFilter = subBtn.getAttribute("data-water-filter") || "all";
             state.skippedIds.clear();
+            trackEvent("amenity_need_selected", {
+              need_category: state.need,
+              water_filter: state.waterFilter,
+            });
             showScreen("location");
           });
         });
@@ -2258,6 +2345,10 @@ import Layout from '../layouts/Project.astro';
             state.need = needKey;
             state.waterFilter = "all";
             state.skippedIds.clear();
+            trackEvent("amenity_need_selected", {
+              need_category: state.need,
+              water_filter: state.waterFilter,
+            });
             showScreen("location");
           });
           if (btn.tagName !== "BUTTON") {
@@ -2274,6 +2365,7 @@ import Layout from '../layouts/Project.astro';
           const gpsBtn = document.getElementById("shareGpsBtn");
           const statusMsg = document.getElementById("gpsStatusMsg");
           if (!navigator.geolocation) {
+            trackEvent("location_gps_failed", { reason: "unsupported" });
             if (statusMsg) {
               statusMsg.textContent = "Location sharing is not supported by your browser. Please enter an address below.";
               statusMsg.classList.remove("hidden");
@@ -2292,12 +2384,22 @@ import Layout from '../layouts/Project.astro';
                 gpsBtn.innerHTML = `<span class="cta-icon">📍</span><span>Use my current location</span>`;
               }
               const { latitude, longitude } = pos.coords;
+              const inSf = latitude >= 37.68 && latitude <= 37.84 && longitude >= -122.53 && longitude <= -122.35;
+              state.locationMethod = "gps";
+              trackEvent("location_shared_gps", {
+                need_category: state.need,
+                water_filter: state.waterFilter,
+                in_sf_bounds: inSf,
+              });
               state.userLat = latitude;
               state.userLon = longitude;
               state.userLocationLabel = "Your current location";
               computeAndShowResult();
             },
-            (_err) => {
+            (err) => {
+              trackEvent("location_gps_failed", {
+                reason: err && err.code ? `code_${err.code}` : "denied_or_timeout",
+              });
               if (gpsBtn) {
                 gpsBtn.innerHTML = `<span class="cta-icon">📍</span><span>Use my current location</span>`;
               }
@@ -2325,6 +2427,7 @@ import Layout from '../layouts/Project.astro';
         });
 
         document.getElementById("changeLocBtn")?.addEventListener("click", () => {
+          trackEvent("location_changed", { need_category: state.need || "none" });
           showScreen("location");
         });
 
@@ -2332,12 +2435,45 @@ import Layout from '../layouts/Project.astro';
           toggleSatelliteView();
         });
 
+        document.getElementById("openDirectionsBtn")?.addEventListener("click", () => {
+          if (state.currentMatch) {
+            const { item, distMeters } = state.currentMatch;
+            trackEvent("directions_clicked", {
+              need_category: state.need,
+              amenity_id: item.id,
+              amenity_name: item.name,
+              distance_feet: Math.round(distMeters * 3.28084),
+              walk_minutes: Math.max(1, Math.round(distMeters / 78)),
+            });
+          }
+        });
+
         document.getElementById("notHereBtn")?.addEventListener("click", () => {
+          if (state.currentMatch) {
+            const { item } = state.currentMatch;
+            trackEvent("amenity_not_here_clicked", {
+              need_category: state.need,
+              amenity_id: item.id,
+              amenity_name: item.name,
+              dataset_id: item.datasetId,
+            });
+          }
           openMissingScreen();
         });
 
         document.getElementById("findNextNearestBtn")?.addEventListener("click", () => {
           handleFindNextNearest();
+        });
+
+        document.getElementById("emailDataSfDirectBtn")?.addEventListener("click", () => {
+          if (state.currentMatch) {
+            const { item } = state.currentMatch;
+            trackEvent("datasf_error_email_clicked", {
+              need_category: state.need,
+              amenity_id: item.id,
+              dataset_id: item.datasetId,
+            });
+          }
         });
 
         window.addEventListener(
@@ -2358,6 +2494,7 @@ import Layout from '../layouts/Project.astro';
         const fbBackdrop = document.getElementById("feedbackModalBackdrop");
         document.getElementById("openFeedbackBtn")?.addEventListener("click", () => {
           state.humanVerified = true;
+          trackEvent("app_feedback_opened", { step: state.step });
           fbBackdrop?.classList.remove("hidden");
           document.getElementById("feedbackMessageInput")?.focus();
         });
@@ -2378,6 +2515,11 @@ import Layout from '../layouts/Project.astro';
 
           const msg = (document.getElementById("feedbackMessageInput")?.value || "").trim();
           if (!msg) return;
+
+          trackEvent("app_feedback_submitted", {
+            need_category: state.need || "none",
+            step: state.step,
+          });
 
           const encoded = [45, 38, 60, 46, 103, 43, 59, 32, 46, 33, 61, 9, 46, 36, 40, 32, 37, 103, 42, 38, 36];
           const recipient = encoded.map((b) => String.fromCharCode(b ^ 73)).join("");

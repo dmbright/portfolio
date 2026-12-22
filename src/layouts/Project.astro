@@ -1,5 +1,6 @@
 ---
 // src/layouts/ProjectLayout.astro
+import { GA_MEASUREMENT_ID } from '../consts';
 const { title } = Astro.props;
 const currentPath = Astro.url.pathname;
 const isHome = currentPath === "/" || currentPath === "";
@@ -11,6 +12,18 @@ const isHome = currentPath === "/" || currentPath === "";
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>{title}</title>
+		{GA_MEASUREMENT_ID && (
+			<>
+				<script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}></script>
+				<script is:inline define:vars={{ GA_MEASUREMENT_ID }}>
+					window.dataLayer = window.dataLayer || [];
+					function gtag(){dataLayer.push(arguments);}
+					window.gtag = gtag;
+					gtag('js', new Date());
+					gtag('config', GA_MEASUREMENT_ID);
+				</script>
+			</>
+		)}
 	</head>
 	<body>
 		<main class="container">
